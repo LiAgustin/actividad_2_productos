@@ -29,13 +29,12 @@ class CatalogoPage extends StatefulWidget {
 }
 
 class _CatalogoPageState extends State<CatalogoPage> {
-  // =======================================================
-  // REQUISITO: VARIABLES DE ESTADO INTERACTIVO (DATOS REALES)
-  // =======================================================
   final List<Map<String, dynamic>> carritoCompras = [];
   double totalPrecio = 0.0;
 
-  // Lista original adaptada con precios numéricos para poder sumarlos
+  // Variable nueva para controlar el texto que escribe el usuario
+  String filtroBusqueda = "";
+
   final List<Map<String, dynamic>> productos = [
     {
       "nombre": "Leche Entera Cremosita (1L)",
@@ -91,14 +90,6 @@ class _CatalogoPageState extends State<CatalogoPage> {
       "img":
           "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=500",
     },
-    {
-      "nombre": "Cereal de Hojuelas de Maíz (400g)",
-      "descripcion":
-          "Crujientes hojuelas de maíz tostado enriquecidas con vitaminas.",
-      "precio": 49.90,
-      "img":
-          "https://media.istockphoto.com/id/171587285/es/foto/un-primer-plano-de-un-taz%C3%B3n-de-hojuelas-de-ma%C3%ADz.jpg?s=612x612&w=0&k=20&c=K5Oq5Tqf5H9M1B3L_qfT2rVq9b4O8R3C0_0L5P0M0=",
-    },
   ];
 
   @override
@@ -111,6 +102,13 @@ class _CatalogoPageState extends State<CatalogoPage> {
     } else if (width > 1000) {
       columnas = 4;
     }
+
+    // LÓGICA DE FILTRADO: Filtra la lista en tiempo real según lo que se escriba
+    final productosFiltrados = productos.where((producto) {
+      final nombreProducto = producto['nombre']!.toString().toLowerCase();
+      final entradaUsuario = filtroBusqueda.toLowerCase();
+      return nombreProducto.contains(entradaUsuario);
+    }).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -125,23 +123,26 @@ class _CatalogoPageState extends State<CatalogoPage> {
             padding: const EdgeInsets.only(right: 16.0, top: 8.0),
             child: Stack(
               children: [
-                // REQUISITO 1: Clic en botón para Navegación entre pantallas pasando la lista real y la suma
                 IconButton(
                   icon: const Icon(
                     Icons.shopping_cart,
                     color: Colors.white,
                     size: 28,
                   ),
-                  onPressed: () {
-                    Navigator.push(
+                  onPressed: () async {
+                    await Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (context) => CarritoPage(
                           carrito: carritoCompras,
                           total: totalPrecio,
+                          onActualizarTotal: (nuevoTotal) {
+                            totalPrecio = nuevoTotal;
+                          },
                         ),
                       ),
                     );
+                    setState(() {});
                   },
                 ),
                 Positioned(
@@ -158,7 +159,7 @@ class _CatalogoPageState extends State<CatalogoPage> {
                       minHeight: 18,
                     ),
                     child: Text(
-                      '${carritoCompras.length}', // CONTADOR EN TIEMPO REAL DINÁMICO
+                      '${carritoCompras.length}',
                       style: const TextStyle(
                         color: Colors.black,
                         fontSize: 11,
@@ -177,7 +178,13 @@ class _CatalogoPageState extends State<CatalogoPage> {
         padding: const EdgeInsets.all(12.0),
         child: Column(
           children: [
+            // BARRA DE BÚSQUEDA OPERATIVA
             TextField(
+              onChanged: (value) {
+                setState(() {
+                  filtroBusqueda = value; // Actualiza el estado al escribir
+                });
+              },
               decoration: InputDecoration(
                 hintText: 'Busca tus abarrotes, frutas, lácteos...',
                 prefixIcon: Icon(Icons.search, color: Colors.blue[800]),
@@ -187,129 +194,147 @@ class _CatalogoPageState extends State<CatalogoPage> {
                   borderRadius: BorderRadius.circular(30),
                   borderSide: BorderSide.none,
                 ),
+                // Botón para limpiar la búsqueda rápidamente si tiene texto
+                suffixIcon: filtroBusqueda.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          setState(() {
+                            filtroBusqueda = "";
+                          });
+                        },
+                      )
+                    : null,
               ),
             ),
             const SizedBox(height: 16),
 
             Expanded(
-              child: GridView.builder(
-                itemCount: productos.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columnas,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 0.72,
-                ),
-                itemBuilder: (context, index) {
-                  return Card(
-                    elevation: 3,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Container(
-                            width: double.infinity,
-                            color: Colors.grey[100],
-                            child: Image.network(
-                              productos[index]['img']!,
-                              fit: BoxFit.cover,
-                            ),
+              child: productosFiltrados.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'No se encontraron productos que coincidan.',
+                        style: TextStyle(fontSize: 16, color: Colors.grey),
+                      ),
+                    )
+                  : GridView.builder(
+                      itemCount:
+                          productosFiltrados.length, // Usa la lista filtrada
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columnas,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        childAspectRatio: 0.72,
+                      ),
+                      itemBuilder: (context, index) {
+                        final producto =
+                            productosFiltrados[index]; // Producto actual
+                        return Card(
+                          elevation: 3,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
                           ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(10.0),
+                          clipBehavior: Clip.antiAlias,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                productos[index]['nombre']!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                productos[index]['descripcion']!,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.grey[600],
-                                  fontSize: 11,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    '\$${productos[index]['precio'].toStringAsFixed(2)}',
-                                    style: TextStyle(
-                                      color: Colors.green[700],
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                    ),
+                              Expanded(
+                                child: Container(
+                                  width: double.infinity,
+                                  color: Colors.grey[100],
+                                  child: Image.network(
+                                    producto['img']!,
+                                    fit: BoxFit.cover,
                                   ),
-
-                                  // REQUISITO 2: Selección de elementos de la lista e incremento dinámico del Estado
-                                  ElevatedButton(
-                                    onPressed: () {
-                                      setState(() {
-                                        carritoCompras.add(productos[index]);
-                                        totalPrecio +=
-                                            productos[index]['precio']; // Suma matemática del producto
-                                      });
-
-                                      // REQUISITO: Mensaje Informativo mediante Snackbar
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            '${productos[index]['nombre']} añadido al carrito',
-                                          ),
-                                          duration: const Duration(
-                                            milliseconds: 600,
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.all(10.0),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      producto['nombre']!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      producto['descripcion']!,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.grey[600],
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          '\$${producto['precio'].toStringAsFixed(2)}',
+                                          style: TextStyle(
+                                            color: Colors.green[700],
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 16,
                                           ),
                                         ),
-                                      );
-                                    },
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.amber[600],
-                                      foregroundColor: Colors.black,
-                                      elevation: 0,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
+                                        ElevatedButton(
+                                          onPressed: () {
+                                            setState(() {
+                                              carritoCompras.add(producto);
+                                              totalPrecio += producto['precio'];
+                                            });
+
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  '${producto['nombre']} añadido al carrito',
+                                                ),
+                                                duration: const Duration(
+                                                  milliseconds: 600,
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: Colors.amber[600],
+                                            foregroundColor: Colors.black,
+                                            elevation: 0,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                          ),
+                                          child: const Text(
+                                            "Agregar",
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    child: const Text(
-                                      "Agregar",
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ],
                           ),
-                        ),
-                      ],
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
             ),
           ],
         ),
@@ -318,23 +343,32 @@ class _CatalogoPageState extends State<CatalogoPage> {
   }
 }
 
-// ==========================================
-// NUEVA PANTALLA: DESGLOSE DEL CARRITO Y SUMA
-// ==========================================
 class CarritoPage extends StatefulWidget {
   final List<Map<String, dynamic>> carrito;
   final double total;
+  final Function(double) onActualizarTotal;
 
-  const CarritoPage({super.key, required this.carrito, required this.total});
+  const CarritoPage({
+    super.key,
+    required this.carrito,
+    required this.total,
+    required this.onActualizarTotal,
+  });
 
   @override
   State<CarritoPage> createState() => _CarritoPageState();
 }
 
 class _CarritoPageState extends State<CarritoPage> {
-  // Clave global y controladores para cumplir la Validación del Formulario
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
+  late double totalActual;
+
+  @override
+  void initState() {
+    super.initState();
+    totalActual = widget.total;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -356,14 +390,14 @@ class _CarritoPageState extends State<CarritoPage> {
             )
           : Column(
               children: [
-                // Vista de los elementos seleccionados en la pantalla anterior
                 Expanded(
                   child: ListView.builder(
                     itemCount: widget.carrito.length,
                     itemBuilder: (context, index) {
                       return Card(
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 16,
+                        margin: const EdgeInsets.only(
+                          left: 16,
+                          right: 16,
                           top: 10,
                         ),
                         child: ListTile(
@@ -373,12 +407,35 @@ class _CarritoPageState extends State<CarritoPage> {
                             fit: BoxFit.cover,
                           ),
                           title: Text(widget.carrito[index]['nombre']!),
-                          trailing: Text(
+                          subtitle: Text(
                             '\$${widget.carrito[index]['precio'].toStringAsFixed(2)}',
                             style: TextStyle(
                               color: Colors.green[700],
                               fontWeight: FontWeight.bold,
                             ),
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(
+                              Icons.delete_forever,
+                              color: Colors.redAccent,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                totalActual -= widget.carrito[index]['precio'];
+                                if (totalActual < 0) totalActual = 0;
+                                widget.onActualizarTotal(totalActual);
+                                widget.carrito.removeAt(index);
+                              });
+
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Producto eliminado del carrito',
+                                  ),
+                                  duration: Duration(milliseconds: 500),
+                                ),
+                              );
+                            },
                           ),
                         ),
                       );
@@ -386,7 +443,6 @@ class _CarritoPageState extends State<CarritoPage> {
                   ),
                 ),
 
-                // CONTENEDOR DE LA SUMA TOTAL EN TIEMPO REAL
                 Container(
                   padding: const EdgeInsets.all(16),
                   color: Colors.grey[200],
@@ -401,7 +457,7 @@ class _CarritoPageState extends State<CarritoPage> {
                         ),
                       ),
                       Text(
-                        '\$${widget.total.toStringAsFixed(2)}', // Despliegue de la suma
+                        '\$${totalActual.toStringAsFixed(2)}',
                         style: TextStyle(
                           fontSize: 22,
                           color: Colors.green[800],
@@ -412,7 +468,6 @@ class _CarritoPageState extends State<CarritoPage> {
                   ),
                 ),
 
-                // REQUISITO 3: VALIDACIÓN DE FORMULARIO EN TIEMPO REAL (Datos de envío/Facturación)
                 Padding(
                   padding: const EdgeInsets.all(16.0),
                   child: Form(
@@ -427,7 +482,6 @@ class _CarritoPageState extends State<CarritoPage> {
                             prefixIcon: Icon(Icons.email),
                             border: OutlineInputBorder(),
                           ),
-                          // Lógica de validación requerida en la rúbrica
                           validator: (value) {
                             if (value == null || value.isEmpty) {
                               return 'El correo es obligatorio para procesar el pedido';
@@ -446,7 +500,6 @@ class _CarritoPageState extends State<CarritoPage> {
                             minimumSize: const Size(double.infinity, 45),
                           ),
                           onPressed: () {
-                            // Ejecuta la validación del campo de texto
                             if (_formKey.currentState!.validate()) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
